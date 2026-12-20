@@ -1,0 +1,18 @@
+# Build outputs, dependencies and local test/toolchain state.
+bin/
+deps/
+pcp_*/
+run-*/
+trace/
+dist/*
+!dist/README.md
+
+# Packaged artifacts and logs.
+*.tar.xz
+*.deb
+*.log
+*.dbg
+*.so
+__pycache__/
+*.pyc
+*.pyo

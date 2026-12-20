@@ -1,0 +1,136 @@
+diff --git a/app/fix_focus_window.pas b/app/fix_focus_window.pas
+index cc4b66c73..5ec8d4fc0 100644
+--- a/app/fix_focus_window.pas
++++ b/app/fix_focus_window.pas
+@@ -139,6 +139,9 @@ procedure debug(const text: String);
+ {$ifndef windows}
+ procedure DoFocusWindow(h: HWND);
+ procedure DoAppSetStartupId(const AId: string; h: HWND);
++function IsGtk3Wayland: boolean;
++function IsGtk3ParentedFormHandle(AHandle: HWND): boolean;
++procedure HideGtk3ParentedFormHandle(AHandle: HWND);
+ {$ifend}
+ 
+ implementation
+@@ -509,8 +512,8 @@ finalization
+ {$if defined(LCLGtk3)}
+ //used by DoAppSetStartupId, issue #6618
+ uses
+-  LazGtk3, LazGdk3, LazGLib2, LazGObject2,
+-  gtk3widgets, gtk3procs;
++  Controls, Forms, LazGtk3, LazGdk3, LazGLib2, LazGObject2,
++  gtk3widgets, gtk3procs, gtk3int, gtk3wsmenus;
+ {$endif}
+ 
+ {$if defined(LCLGtk3)}
+@@ -536,6 +539,61 @@ procedure DoAppSetStartupId(const AId: string; h: HWND);
+ end;
+ {$ifend}
+ 
++{$if defined(LCLGtk3)}
++function IsGtk3Wayland: boolean;
++begin
++  Result:= Gtk3WidgetSet.IsWayland;
++end;
++
++function IsGtk3ParentedFormHandle(AHandle: HWND): boolean;
++var
++  Widget: PGtkWidget;
++begin
++  Result:= false;
++  if AHandle=0 then exit;
++  Widget:= TGtk3Widget(AHandle).Widget;
++  Result:= Assigned(Widget) and not Gtk3IsGtkWindow(PGObject(Widget));
++end;
++
++procedure HideGtk3ParentedFormHandle(AHandle: HWND);
++//Workaround for LCL GTK3 Wayland bug: hiding a parented form calls
++//gtk_window_get_window_type with a nil window (Gtk-CRITICAL warning).
++var
++  Widget: TGtk3Widget;
++  Form: TCustomForm;
++begin
++  if AHandle=0 then exit;
++  Widget:= TGtk3Widget(AHandle);
++  Form:= TCustomForm(Widget.LCLObject);
++  if Assigned(Form) then
++  begin
++    Gtk3CloseMenusForForm(Form);
++    if Form.BorderStyle <> bsNone then
++      Gtk3WidgetSet.SetCapture(0);
++  end;
++  Widget.BeginUpdate;
++  try
++    Widget.Visible:= false;
++  finally
++    Widget.EndUpdate;
++  end;
++end;
++{$else}
++function IsGtk3Wayland: boolean;
++begin
++  Result:= false;
++end;
++
++function IsGtk3ParentedFormHandle(AHandle: HWND): boolean;
++begin
++  Result:= false;
++end;
++
++procedure HideGtk3ParentedFormHandle(AHandle: HWND);
++begin
++end;
++{$ifend}
++
+ procedure DoFocusWindow(h: HWND);
+ begin
+   LCLIntf.SetForegroundWindow(h);
+diff --git a/app/form_find.pas b/app/form_find.pas
+index abf2012b1..54cd8411e 100644
+--- a/app/form_find.pas
++++ b/app/form_find.pas
+@@ -35,7 +35,8 @@ interface
+   proc_editor,
+   proc_cmd,
+   ec_SyntAnal,
+-  form_lexer_stylemap;
++  form_lexer_stylemap,
++  fix_focus_window;
+ 
+ type
+   {$ScopedEnums on}
+@@ -187,6 +188,8 @@   TfmFind = class(TForm)
+     procedure FormResize(Sender: TObject);
+     procedure FormShow(Sender: TObject);
+     procedure TimerIdleTimer(Sender: TObject);
++  protected
++    procedure DoSendShowHideToInterface; override;
+   private
+     { private declarations }
+     FRegexObj: TRegExpr;
+@@ -1092,6 +1095,25 @@ procedure TfmFind.FormDestroy(Sender: TObject);
+   FreeAndNil(FRegexObj);
+ end;
+ 
++procedure TfmFind.DoSendShowHideToInterface;
++begin
++  {$if defined(LCLGtk3)}
++  //Workaround for LCL GTK3 Wayland bug: hiding an embedded form calls
++  //gtk_window_get_window_type with a nil window (Gtk-CRITICAL warning).
++  if IsGtk3Wayland and
++     HandleAllocated and
++     (wcfHandleVisible in FWinControlFlags) and
++     not HandleObjectShouldBeVisible and
++     IsGtk3ParentedFormHandle(Handle) then
++  begin
++    Exclude(FWinControlFlags, wcfHandleVisible);
++    HideGtk3ParentedFormHandle(Handle);
++    exit;
++  end;
++  {$ifend}
++  inherited DoSendShowHideToInterface;
++end;
++
+ procedure TfmFind.FormHide(Sender: TObject);
+ begin
+   if Assigned(FOnChangeVisible) then
