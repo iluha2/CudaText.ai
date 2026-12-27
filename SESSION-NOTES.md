@@ -124,14 +124,25 @@ Build scripts for reproducing the build and packaging were added to
 `DoubleCmd/doublecmd.ai` directory: `env.sh`, `env-dbg.sh`, `build.sh`,
 `package-portable.sh`, `package-deb.sh`, `patches/`,
 `dist/README.md`, and `.gitignore` excluding binaries and local build/test
-outputs. Patch documentation is in `patches/cudatext_find_wayland_gtk3/`.
+outputs.
+
+## Follow-up (2026-12-27)
+
+PR #6778 (`fd1fd3d5f`) was closed; the GTK3 Wayland warning will be fixed
+on the Lazarus/LCL side. The temporary CudaText workaround was reverted in
+`../CudaText` (`master`) by commit `2c4a138d3`, so the fork again matches
+upstream `88d80f344`. The local patch directory was removed and `patches/`
+currently contains no active patches.
+
+The binaries in `bin/` and the archives in `../` were built on 2026-12-20
+with the temporary workaround and were not rebuilt after the revert.
 
 ## Next steps
 
-1. Keep FPC/Lazarus/LCL under `/opt` unmodified; put source fixes into
-   `../CudaText` with a matching patch directory under `patches/`.
-2. Source patch is committed and pushed to `../CudaText` (`master`) as
-   `fd1fd3d5f`; keep the patch directory in sync if the fork fix is updated.
+1. Keep FPC/Lazarus/LCL under `/opt` unmodified unless a local test patch
+   is explicitly requested; keep fixes in the appropriate upstream repo.
+2. Once the Lazarus/LCL fix is available in the toolchain, rebuild
+   release/debug binaries and regenerate the portable and Debian packages.
 3. If a strict full X11 desktop session check is required, log into X11 and
    repeat `Ctrl+F` / `Esc` cycles there; the existing X11-backend test
    already verifies the non-Wayland LCL code path.

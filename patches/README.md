@@ -5,11 +5,11 @@ One directory per patch. Each directory contains `PATCH.diff` (standard
 description, fix and verification, and issue drafts `ISSUE.md` (English)
 and `ISSUE.ru.md` (Russian).
 
-Active patches:
+Active patches: none.
 
-- [`cudatext_find_wayland_gtk3`](cudatext_find_wayland_gtk3/) — CudaText:
-  avoid `Gtk-CRITICAL` `gtk_window_get_window_type` warning when hiding the
-  embedded Find bar on GTK3 Wayland.
+The temporary GTK3 Wayland Find bar workaround was removed and reverted
+from the CudaText fork after PR #6778 was closed; the issue will be fixed
+on the Lazarus/LCL side.
 
-FPC, Lazarus and LCL are not patched: all fixes are made in the CudaText
-fork. `build.sh` applies these patches before building.
+FPC, Lazarus and LCL under `/opt` are not patched locally. `build.sh`
+applies any patches in this directory before building.

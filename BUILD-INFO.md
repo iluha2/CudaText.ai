@@ -3,9 +3,8 @@
 Build materials for CudaText with GTK3 (release and debug).
 
 - Built on 2026-12-20 on ALT Workstation K 11.5 (x86_64).
-- Source fork: `../CudaText`, `master` `fd1fd3d5f` (`88d80f344` plus the
-  active patch in `patches/cudatext_find_wayland_gtk3/`, committed and
-  pushed).
+- Source fork: `../CudaText`, `master` `2c4a138d3` (matches upstream
+  `88d80f344`; the temporary Find bar workaround was reverted).
 - Toolchain: fpcup builds
   `/opt/fpcup/gtk3_trunk-trunk` (release) and
   `/opt/fpcup/gtk3_trunk-trunk_dbg` (debug).
@@ -14,7 +13,7 @@ Build materials for CudaText with GTK3 (release and debug).
 
 | Component | Version / revision | Directory |
 |---|---|---|
-| CudaText | 1.242.1.5, `master` `88d80f344` + GTK3 Wayland Find patch | `../CudaText` |
+| CudaText | 1.242.1.5, `master` `88d80f344` (`2c4a138d3` revert commit) | `../CudaText` |
 | Lazarus | 5.99 (trunk, fpcup `main_5_99-735-g3a01996241`) | `/opt/fpcup/gtk3_trunk-trunk/lazarus` |
 | Free Pascal | 3.3.1-22821-g51479bbf75 (trunk, fpcup) | `/opt/fpcup/gtk3_trunk-trunk/fpc` |
 | GTK | 3.24.52 (GTK3 widgetset) | system |
@@ -91,36 +90,13 @@ to `bin/cudatext-gtk3-debug` and `bin/cudatext-gtk3-debug.dbg`.
 
 ## Local patches
 
-FPC, Lazarus and LCL are used without local patches: fixes are made in the
-CudaText fork. The active patch lives in
-`patches/cudatext_find_wayland_gtk3/` (`PATCH.diff`, `README.md`,
-`ISSUE.md`, `ISSUE.ru.md`).
+No active local patches. CudaText fork matches upstream `88d80f344`; its
+`master` has a revert commit `2c4a138d3` for the temporary GTK3 Wayland
+Find bar workaround (`fd1fd3d5f`).
 
-### CudaText: GTK3 Wayland Find bar warning
-
-The LCL GTK3 implementation of `TGtk3WSCustomForm.ShowHide` sets its local
-`AWindow` to `nil` when the form widget is not a `GtkWindow` (for example,
-the Find bar embedded into the bottom panel via `Parent := PanelMain`). On
-native Wayland the hide branch then evaluates
-`AWindow^.get_window_type = GTK_WINDOW_POPUP` without checking for `nil`,
-producing on every hide/show cycle:
-
-```text
-(cudatext:...): Gtk-CRITICAL **: ...: gtk_window_get_window_type: assertion 'GTK_IS_WINDOW (window)' failed
-```
-
-The patch does not modify `/opt` LCL sources. In `TfmFind` it overrides the
-virtual `DoSendShowHideToInterface`: on GTK3 Wayland, when hiding an
-allocated parented form handle, it clears `wcfHandleVisible` and hides the
-GTK widget directly through helpers in `fix_focus_window.pas`
-(`Gtk3CloseMenusForForm`, capture release for non-`bsNone`, and
-`BeginUpdate`/`EndUpdate` around `Visible := false`). The show path and all
-non-Wayland / non-GTK3 paths still use the inherited LCL implementation.
-The patch changes two files: `app/fix_focus_window.pas` and
-`app/form_find.pas`.
-
-Status: applied, committed and pushed to `../CudaText` (`master`) as
-`fd1fd3d5f` on top of `88d80f344`.
+That workaround was submitted as PR #6778; the PR was closed because the
+issue will be fixed on the Lazarus/LCL side. `build.sh` still applies any
+patches present under `patches/` before building.
 
 ## Packaging
 
